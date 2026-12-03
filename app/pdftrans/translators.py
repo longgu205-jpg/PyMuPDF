@@ -19,6 +19,9 @@ class BaseTranslator:
     name = "base"
     CONCURRENCY = 8
 
+    def __init__(self):
+        self.last_error = None
+
     def translate(self, text, src="en", dst="zh-TW"):
         raise NotImplementedError
 
@@ -28,6 +31,7 @@ class BaseTranslator:
         if not texts:
             return results
         done = 0
+        self.last_error = None
 
         def work(item):
             idx, text = item
@@ -37,7 +41,9 @@ class BaseTranslator:
                 return idx, self.translate(text, src, dst)
             except TranslationCancelled:
                 raise
-            except Exception:
+            except Exception as e:
+                if self.last_error is None:
+                    self.last_error = f"{type(e).__name__}: {e}"
                 return idx, None
 
         pool = ThreadPoolExecutor(max_workers=self.CONCURRENCY)
@@ -66,7 +72,9 @@ class MockTranslator(BaseTranslator):
 
 
 def _http_json(url, data=None, headers=None, timeout=30, method=None):
-    req = urllib.request.Request(url, headers=headers or {}, method=method)
+    req_headers = {"User-Agent": "Mozilla/5.0"}
+    req_headers.update(headers or {})
+    req = urllib.request.Request(url, headers=req_headers, method=method)
     body = None
     if data is not None:
         body = json.dumps(data).encode("utf-8")
@@ -158,6 +166,8 @@ class DeepLTranslator(BaseTranslator):
                 for j, tr in enumerate(data.get("translations", [])):
                     results[start + j] = tr.get("text")
             except Exception as e:
+                if self.last_error is None:
+                    self.last_error = f"{type(e).__name__}: {e}"
                 print(f"[warn] DeepL 批次失敗，該批 {len(chunk)} 段保留英文：{e}")
             done += len(chunk)
             if progress:

@@ -417,6 +417,42 @@ class TestFailureResilience(unittest.TestCase):
             self.assertIn("【中譯】Quarterly", text)
 
 
+    def test_all_failed_raises_with_reason(self):
+        from pdftrans.pipeline import TranslationError
+        from pdftrans.translators import BaseTranslator
+
+        class Dead(BaseTranslator):
+            name = "dead"
+
+            def translate(self, text, src="en", dst="zh-TW"):
+                raise RuntimeError("boom-network-403")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            src = make_sample_pdf(os.path.join(tmp, "in.pdf"))
+            with self.assertRaises(TranslationError) as ctx:
+                translate_pdf(src, os.path.join(tmp, "o.pdf"), translator=Dead())
+            self.assertIn("boom-network-403", str(ctx.exception))
+            self.assertIn("全部失敗", str(ctx.exception))
+            self.assertFalse(os.path.exists(os.path.join(tmp, "o.pdf")))
+
+    def test_partial_failure_reports_sample(self):
+        from pdftrans.translators import BaseTranslator
+
+        class Flaky2(BaseTranslator):
+            name = "flaky2"
+
+            def translate(self, text, src="en", dst="zh-TW"):
+                if "third" in text:
+                    raise RuntimeError("boom-partial")
+                return "\u3010\u4e2d\u8b6f\u3011" + text
+
+        with tempfile.TemporaryDirectory() as tmp:
+            src = make_sample_pdf(os.path.join(tmp, "in.pdf"))
+            out_path, info = translate_pdf(src, os.path.join(tmp, "o.pdf"), translator=Flaky2())
+            self.assertEqual(info.failed_blocks, 1)
+            self.assertIn("boom-partial", info.error_sample)
+
+
 class TestParagraphReflow(unittest.TestCase):
     def make_lines_pdf(self, path, lines):
         doc = pymupdf.open()

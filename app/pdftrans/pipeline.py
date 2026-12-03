@@ -4,7 +4,7 @@ import pymupdf
 
 from .glossary import apply_glossary
 from .layout import extract_blocks, font_for_lang, int_to_rgb, needs_translation
-from .translators import TranslationCancelled
+from .translators import TranslationCancelled, TranslationError
 
 
 class ProgressInfo:
@@ -14,6 +14,7 @@ class ProgressInfo:
         self.done_blocks = 0
         self.current_page = 0
         self.failed_blocks = 0
+        self.error_sample = None
 
     @property
     def percent(self):
@@ -69,11 +70,27 @@ def translate_pdf(
             if progress_cb:
                 progress_cb(info, None)
 
-        translations = translator.translate_many(
-            texts, src=src, dst=dst, progress=batch_progress, abort=abort
-        )
+        try:
+            translations = translator.translate_many(
+                texts, src=src, dst=dst, progress=batch_progress, abort=abort
+            )
+        except (KeyboardInterrupt, TranslationCancelled):
+            doc.close()
+            raise
         for t, r in zip(texts, translations):
             unique[t] = apply_glossary(r, glossary) if (r and glossary) else r
+
+        failed_texts = [t for t, r in zip(texts, translations) if r is None]
+        if failed_texts:
+            err = getattr(translator, "last_error", None) or "未知錯誤"
+            if len(failed_texts) == len(texts):
+                doc.close()
+                raise TranslationError(
+                    f"翻譯引擎全部失敗（{len(failed_texts)} 個區塊都沒翻成），輸出已取消。"
+                    f"最後錯誤：{err}"
+                )
+            info.error_sample = f"{len(failed_texts)} 個區塊翻譯失敗，保留英文。最後錯誤：{err}"
+            print(f"[warn] {info.error_sample}")
     info.done_blocks = info.total_blocks
     info.failed_blocks = sum(1 for v in unique.values() if v is None)
 

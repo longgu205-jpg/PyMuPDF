@@ -255,6 +255,8 @@ class TranslatorApp(tk.Tk):
                 elif kind == "done":
                     results = a
                     for out_path, info in results:
+                        if getattr(info, "error_sample", None):
+                            self._log("警告：" + info.error_sample)
                         self._log(f"完成：{out_path}（{info.page_count} 頁，失敗 {info.failed_blocks} 區塊）")
                     self.btn_start.configure(state="normal")
                     self.btn_abort.configure(state="disabled")
