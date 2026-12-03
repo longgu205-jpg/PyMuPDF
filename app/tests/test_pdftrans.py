@@ -176,7 +176,7 @@ class TestGuiHelpers(unittest.TestCase):
         g = create_translator("groq", **parse_key("groq", "gsk_test"))
         self.assertIsInstance(g, GroqTranslator)
         self.assertEqual(g.base_url, "https://api.groq.com/openai/v1")
-        self.assertEqual(g.model, "llama-3.3-70b-versatile")
+        self.assertEqual(g.model, "openai/gpt-oss-120b")
         self.assertEqual(g.api_key, "gsk_test")
         self.assertEqual(parse_key("groq", "K"), {"groq_key": "K"})
         with self.assertRaises(ValueError):

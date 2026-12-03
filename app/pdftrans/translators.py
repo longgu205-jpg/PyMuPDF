@@ -253,7 +253,7 @@ class GroqTranslator(OpenAITranslator):
         super().__init__(
             api_key=api_key,
             base_url=base_url or os.environ.get("GROQ_BASE_URL", "https://api.groq.com/openai/v1"),
-            model=model or os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile"),
+            model=model or os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b"),
             prompt=prompt,
         )
 
